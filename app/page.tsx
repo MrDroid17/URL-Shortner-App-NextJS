@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import { Suspense } from "react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 
 const chartBars = [28, 42, 34, 57, 45, 70, 54, 82, 61, 93, 72, 100, 68, 84, 58, 76, 48, 65];
@@ -179,6 +180,7 @@ export default function Home() {
           </a>
         </nav>
         <div className="flex items-center gap-2 sm:gap-3">
+          <ThemeToggle />
           <Suspense>
             <Show when="signed-out">
               <SignInButton mode="modal">

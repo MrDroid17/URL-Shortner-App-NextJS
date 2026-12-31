@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { ClerkProvider } from '@clerk/nextjs'
+import { ThemeScript } from '@/components/theme-script'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -14,9 +15,30 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className="h-full antialiased">
+    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
+      <head>
+        <ThemeScript />
+      </head>
       <body className="min-h-full flex flex-col">
-        <ClerkProvider>
+        <ClerkProvider
+          appearance={{
+            // Theme tokens, so Clerk's modals follow light and dark mode.
+            variables: {
+              colorPrimary: 'var(--primary)',
+              colorPrimaryForeground: 'var(--primary-foreground)',
+              colorBackground: 'var(--card)',
+              colorForeground: 'var(--card-foreground)',
+              colorMuted: 'var(--muted)',
+              colorMutedForeground: 'var(--muted-foreground)',
+              colorInput: 'var(--background)',
+              colorInputForeground: 'var(--foreground)',
+              colorNeutral: 'var(--foreground)',
+              colorBorder: 'var(--foreground)',
+              colorRing: 'var(--ring)',
+              colorDanger: 'var(--destructive)',
+            },
+          }}
+        >
           {children}
         </ClerkProvider>
       </body>
