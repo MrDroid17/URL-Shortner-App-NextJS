@@ -1,6 +1,6 @@
 import "server-only";
 import { randomInt } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { linksTable } from "@/db/schema";
 
@@ -95,4 +95,21 @@ export async function deleteLinkByUserId(userId: string, id: number): Promise<bo
         .returning({ id: linksTable.id });
 
     return deleted.length > 0;
+}
+
+/** Returns the target of a short code, or null if it is unknown, inactive or expired. */
+export async function getRedirectUrl(shortCode: string): Promise<string | null> {
+    const [link] = await db
+        .select({ originalUrl: linksTable.originalUrl })
+        .from(linksTable)
+        .where(
+            and(
+                eq(linksTable.shortCode, shortCode),
+                eq(linksTable.isActive, true),
+                or(isNull(linksTable.expiresAt), gt(linksTable.expiresAt, sql`now()`)),
+            ),
+        )
+        .limit(1);
+
+    return link?.originalUrl ?? null;
 }
