@@ -1,0 +1,128 @@
+"use server";
+
+import { auth } from "@clerk/nextjs/server";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { deleteLinkByUserId, insertLink, updateLinkByUserId } from "@/data/links";
+import type { LinkActionResult, LinkFields } from "@/lib/link-types";
+
+const SHORT_CODE_PATTERN = /^[A-Za-z0-9_-]{3,32}$/;
+const SHORT_CODE_MESSAGE = "Use 3–32 letters, numbers, hyphens or underscores.";
+
+const linkFields = {
+    originalUrl: z
+        .string()
+        .trim()
+        .max(2048, "URL must be 2048 characters or fewer.")
+        .pipe(
+            z.url({
+                protocol: /^https?$/,
+                error: "Enter a full URL starting with http:// or https://.",
+            }),
+        ),
+    title: z
+        .string()
+        .trim()
+        .max(255, "Title must be 255 characters or fewer.")
+        .transform((title) => title || null),
+};
+
+const linkId = z.int32().positive();
+
+const createLinkSchema = z.strictObject({
+    ...linkFields,
+    // Blank means "generate one for me".
+    shortCode: z
+        .string()
+        .trim()
+        .refine((code) => code === "" || SHORT_CODE_PATTERN.test(code), SHORT_CODE_MESSAGE)
+        .transform((code) => code || undefined),
+});
+
+const updateLinkSchema = z.strictObject({
+    ...linkFields,
+    id: linkId,
+    shortCode: z.string().trim().regex(SHORT_CODE_PATTERN, SHORT_CODE_MESSAGE),
+});
+
+const deleteLinkSchema = z.strictObject({ id: linkId });
+
+const UNAUTHENTICATED = {
+    success: false,
+    error: "You need to be signed in to manage links.",
+} as const;
+
+const NOT_FOUND = {
+    success: false,
+    error: "That link no longer exists.",
+} as const;
+
+const SHORT_CODE_TAKEN = {
+    success: false,
+    fieldErrors: { shortCode: "That short code is already taken." },
+} as const;
+
+function invalid(error: z.ZodError): LinkActionResult {
+    const fieldErrors: Partial<Record<keyof LinkFields, string>> = {};
+
+    for (const issue of error.issues) {
+        const field = issue.path[0];
+        if (field === "originalUrl" || field === "title" || field === "shortCode") {
+            fieldErrors[field] ??= issue.message;
+        }
+    }
+
+    return Object.keys(fieldErrors).length > 0
+        ? { success: false, fieldErrors }
+        : { success: false, error: "Invalid request." };
+}
+
+export async function createLink(input: LinkFields): Promise<LinkActionResult> {
+    const { isAuthenticated, userId } = await auth();
+    if (!isAuthenticated) return UNAUTHENTICATED;
+
+    const parsed = createLinkSchema.safeParse(input);
+    if (!parsed.success) return invalid(parsed.error);
+
+    const inserted = await insertLink(userId, parsed.data);
+    if (!inserted) {
+        return parsed.data.shortCode
+            ? SHORT_CODE_TAKEN
+            : { success: false, error: "Couldn't generate a short code. Please try again." };
+    }
+
+    revalidatePath("/dashboard");
+    return { success: true };
+}
+
+export async function updateLink(
+    input: LinkFields & { id: number },
+): Promise<LinkActionResult> {
+    const { isAuthenticated, userId } = await auth();
+    if (!isAuthenticated) return UNAUTHENTICATED;
+
+    const parsed = updateLinkSchema.safeParse(input);
+    if (!parsed.success) return invalid(parsed.error);
+
+    const { id, ...values } = parsed.data;
+    const outcome = await updateLinkByUserId(userId, id, values);
+    if (outcome === "short-code-taken") return SHORT_CODE_TAKEN;
+    if (outcome === "not-found") return NOT_FOUND;
+
+    revalidatePath("/dashboard");
+    return { success: true };
+}
+
+export async function deleteLink(input: { id: number }): Promise<LinkActionResult> {
+    const { isAuthenticated, userId } = await auth();
+    if (!isAuthenticated) return UNAUTHENTICATED;
+
+    const parsed = deleteLinkSchema.safeParse(input);
+    if (!parsed.success) return invalid(parsed.error);
+
+    const deleted = await deleteLinkByUserId(userId, parsed.data.id);
+
+    // Also refresh when the link was already gone, so it leaves the list.
+    revalidatePath("/dashboard");
+    return deleted ? { success: true } : NOT_FOUND;
+}
