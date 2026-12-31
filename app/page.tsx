@@ -11,9 +11,11 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
+import Link from "next/link";
 import { Suspense } from "react";
+import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 
 const chartBars = [28, 42, 34, 57, 45, 70, 54, 82, 61, 93, 72, 100, 68, 84, 58, 76, 48, 65];
 
@@ -55,18 +57,6 @@ const steps = [
     description: "Put it out into the world, then see how people engage.",
   },
 ];
-
-function BrandMark() {
-  return (
-    <a className="flex items-center gap-2.5" href="#top" aria-label="Shortly home">
-      <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-        <Link2 aria-hidden="true" className="size-5" />
-      </span>
-      <span className="text-xl font-semibold tracking-tight">shortly</span>
-      <span className="text-xl font-semibold text-primary">.</span>
-    </a>
-  );
-}
 
 function ProductPreview() {
   return (
@@ -170,7 +160,7 @@ export default function Home() {
   return (
     <main id="top" className="min-h-screen overflow-hidden">
       <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 sm:px-8 lg:px-10">
-        <BrandMark />
+        <BrandMark href="#top" />
         <nav aria-label="Main navigation" className="hidden items-center gap-8 md:flex">
           <a className="text-sm text-muted-foreground transition-colors hover:text-foreground" href="#features">
             Features
@@ -196,6 +186,9 @@ export default function Home() {
               </SignUpButton>
             </Show>
             <Show when="signed-in">
+              <Link className={buttonVariants({ size: "lg", variant: "ghost" })} href="/dashboard">
+                Dashboard
+              </Link>
               <UserButton />
             </Show>
           </Suspense>
@@ -341,7 +334,7 @@ export default function Home() {
 
       <footer className="border-t border-border/70">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 py-7 sm:flex-row sm:px-8 lg:px-10">
-          <BrandMark />
+          <BrandMark href="#top" />
           <p className="text-xs text-muted-foreground">
             Make every link count.
           </p>
