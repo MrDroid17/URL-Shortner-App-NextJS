@@ -1,6 +1,6 @@
 import "server-only";
 import { randomInt } from "node:crypto";
-import { and, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { linksTable } from "@/db/schema";
 
@@ -8,6 +8,9 @@ const SHORT_CODE_ALPHABET =
     "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const SHORT_CODE_LENGTH = 7;
 const SHORT_CODE_ATTEMPTS = 3;
+
+/** Most links one user can create within any rolling one-hour window. */
+export const LINK_CREATION_LIMIT_PER_HOUR = 30;
 
 export type UserLink = Awaited<ReturnType<typeof getLinksByUserId>>[number];
 
@@ -40,24 +43,41 @@ function generateShortCode() {
     ).join("");
 }
 
-/** Returns false when the short code is already in use. */
+/** Creates a link, unless the user has reached `LINK_CREATION_LIMIT_PER_HOUR`. */
 export async function insertLink(
     userId: string,
-    { shortCode, ...values }: LinkValues & { shortCode?: string },
-): Promise<boolean> {
+    { shortCode, originalUrl, title }: LinkValues & { shortCode?: string },
+): Promise<"created" | "rate-limited" | "short-code-taken"> {
     const attempts = shortCode ? 1 : SHORT_CODE_ATTEMPTS;
+    const createdInLastHour = and(
+        eq(linksTable.userId, userId),
+        gt(linksTable.createdAt, sql`now() - interval '1 hour'`),
+    );
 
     for (let attempt = 0; attempt < attempts; attempt++) {
-        const inserted = await db
-            .insert(linksTable)
-            .values({ ...values, userId, shortCode: shortCode ?? generateShortCode() })
-            .onConflictDoNothing({ target: linksTable.shortCode })
-            .returning({ id: linksTable.id });
+        // A batch is one transaction. The lock queues this user's concurrent creations and,
+        // under read committed, the statements after it see what the previous holder inserted.
+        const [, [{ recent }], inserted] = await db.batch(
+            [
+                db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`),
+                db.select({ recent: count() }).from(linksTable).where(createdInLastHour),
+                db.execute(sql`
+                    insert into ${linksTable} (user_id, short_code, original_url, title)
+                    select ${userId}, ${shortCode ?? generateShortCode()}, ${originalUrl}, ${title}
+                    where (select count(*) from ${linksTable} where ${createdInLastHour})
+                        < ${LINK_CREATION_LIMIT_PER_HOUR}
+                    on conflict (short_code) do nothing
+                    returning id
+                `),
+            ],
+            { isolation: "read committed" },
+        );
 
-        if (inserted.length > 0) return true;
+        if (inserted.rows.length > 0) return "created";
+        if (recent >= LINK_CREATION_LIMIT_PER_HOUR) return "rate-limited";
     }
 
-    return false;
+    return "short-code-taken";
 }
 
 function isUniqueViolation(error: unknown) {

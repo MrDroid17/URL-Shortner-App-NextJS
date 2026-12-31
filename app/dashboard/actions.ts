@@ -3,7 +3,12 @@
 import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { deleteLinkByUserId, insertLink, updateLinkByUserId } from "@/data/links";
+import {
+    deleteLinkByUserId,
+    insertLink,
+    LINK_CREATION_LIMIT_PER_HOUR,
+    updateLinkByUserId,
+} from "@/data/links";
 import type { LinkActionResult, LinkFields } from "@/lib/link-types";
 
 const SHORT_CODE_PATTERN = /^[A-Za-z0-9_-]{3,32}$/;
@@ -62,6 +67,11 @@ const SHORT_CODE_TAKEN = {
     fieldErrors: { shortCode: "That short code is already taken." },
 } as const;
 
+const RATE_LIMITED = {
+    success: false,
+    error: `You can create up to ${LINK_CREATION_LIMIT_PER_HOUR} links per hour. Please try again later.`,
+} as const;
+
 function invalid(error: z.ZodError): LinkActionResult {
     const fieldErrors: Partial<Record<keyof LinkFields, string>> = {};
 
@@ -84,8 +94,9 @@ export async function createLink(input: LinkFields): Promise<LinkActionResult> {
     const parsed = createLinkSchema.safeParse(input);
     if (!parsed.success) return invalid(parsed.error);
 
-    const inserted = await insertLink(userId, parsed.data);
-    if (!inserted) {
+    const outcome = await insertLink(userId, parsed.data);
+    if (outcome === "rate-limited") return RATE_LIMITED;
+    if (outcome === "short-code-taken") {
         return parsed.data.shortCode
             ? SHORT_CODE_TAKEN
             : { success: false, error: "Couldn't generate a short code. Please try again." };
