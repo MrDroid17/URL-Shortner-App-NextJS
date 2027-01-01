@@ -8,7 +8,6 @@ export function BrandMark({ href }: { href: string }) {
         <Link2 aria-hidden="true" className="size-5" />
       </span>
       <span className="text-xl font-semibold tracking-tight">shortly</span>
-      <span className="text-xl font-semibold text-primary">.</span>
     </Link>
   );
 }

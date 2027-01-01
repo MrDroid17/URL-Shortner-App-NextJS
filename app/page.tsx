@@ -57,11 +57,24 @@ const steps = [
   },
 ];
 
+/** Signed-in visitors go to their links; everyone else stays on this page. */
+function HomeLogo() {
+  const topLogo = <BrandMark href="#top" />;
+
+  return (
+    <Suspense fallback={topLogo}>
+      <Show when="signed-in" fallback={topLogo}>
+        <BrandMark href="/dashboard" />
+      </Show>
+    </Suspense>
+  );
+}
+
 export default function Home() {
   return (
     <main id="top" className="min-h-screen overflow-hidden">
       <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 max-[359px]:flex-wrap max-[359px]:gap-y-3 sm:px-8 lg:px-10">
-        <BrandMark href="#top" />
+        <HomeLogo />
         <nav aria-label="Main navigation" className="hidden items-center gap-8 md:flex">
           <a className="text-sm text-muted-foreground transition-colors hover:text-foreground" href="#features">
             Features
@@ -238,7 +251,7 @@ export default function Home() {
 
       <footer className="border-t border-border/70">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 py-7 sm:flex-row sm:px-8 lg:px-10">
-          <BrandMark href="#top" />
+          <HomeLogo />
           <p className="text-xs text-muted-foreground">
             Make every link count.
           </p>

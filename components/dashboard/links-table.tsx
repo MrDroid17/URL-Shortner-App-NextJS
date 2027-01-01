@@ -187,7 +187,7 @@ export function LinksTable({ links }: { links: LinkRow[] }) {
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="[&_td]:py-3">
               {matches.map((link) => (
                 <Row key={link.id} link={link} />
               ))}
