@@ -1,24 +1,26 @@
 # Shortly
 
-Shortly is a URL shortener with click analytics. It turns a long URL into a short one that is
+Shortly is a URL shortener `with click analytics`. It turns a long URL into a short one that is
 easy to share, then shows how often it was opened and where the visitors came from.
 
 ## What it does
 
-- Shortens a link with or without an account, then lets you copy or share it
-- Lists your links on a dashboard with search, copy, edit and delete
-- Gives each link its own page with a downloadable QR code, clicks over the last 14 days,
-  referrers, countries, devices, browsers and recent clicks
+- Shortens a link `with or without an account`, then lets you copy or share it
+- Lists your links on a dashboard with `search, copy, edit and delete`
+- Gives each link its own page with a `downloadable QR code, clicks over the last 14 days`,
+ `referrers, countries, devices, browsers and recent clicks`
 - Shows totals across all links on the landing page, refreshed every few minutes
 
-Without an account, links expire after 7 days and you can create up to 5 per hour. With an
+Without an account, `links expire after 7 days` and you can create up to 5 per hour. With an
 account, links don't expire and the limit is 30 per hour.
 
-Clicks from known bots aren't counted. Country is only available on a host that sends it,
+Clicks from known bots aren't counted. `Country is only available on a host that sends it`,
 such as Vercel, so it shows as "Unknown" locally. `dashboard` is reserved and can't be used as a
 short code.
 
-## [Demo URL: https://url-shortner-mrdroid17.vercel.app](https://url-shortner-mrdroid17.vercel.app)
+## Demo
+
+### [Demo URL: https://url-shortner-mrdroid17.vercel.app](https://url-shortner-mrdroid17.vercel.app)
 
 To try the dashboard without signing up, use this shared test account:
 
@@ -27,6 +29,11 @@ To try the dashboard without signing up, use this shared test account:
 | `test@test.com` | `test@2627` |
 
 Anyone can use this account, so don't save anything private in it.
+
+
+<div align="center">
+	<img src="demo/urlshortner-demo.gif" width="840" alt="Shortly URL shortener landing page displayed in a Chrome browser on a desktop. The clean, light interface highlights three features at the top: Short links, your way; Know what’s working; and Share with confidence. Below is the section Three simple steps, with From long URL to ready to share on the left and three numbered cards labeled 01 Paste your long link, 02 Make it yours, and 03 Share and learn. Browser tabs and desktop icons frame the page, giving the scene a calm, polished appearance.">
+</div>
 
 ## Tech stack
 
