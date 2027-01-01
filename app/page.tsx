@@ -1,12 +1,9 @@
 import {
   ArrowDown,
   ArrowRight,
-  ArrowUpRight,
   BarChart3,
   Check,
-  Globe2,
   Link2,
-  MousePointer2,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
@@ -15,11 +12,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BrandMark } from "@/components/brand-mark";
 import { ShortenForm } from "@/components/shorten-form";
+import { SiteStats } from "@/components/site-stats";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-
-const chartBars = [28, 42, 34, 57, 45, 70, 54, 82, 61, 93, 72, 100, 68, 84, 58, 76, 48, 65];
 
 const features = [
   {
@@ -59,104 +56,6 @@ const steps = [
     description: "Put it out into the world, then see how people engage.",
   },
 ];
-
-function ProductPreview() {
-  return (
-    <div className="relative mx-auto w-full max-w-[610px]">
-      <div
-        aria-hidden="true"
-        className="absolute -inset-8 rounded-[3rem] bg-primary/5 blur-3xl"
-      />
-      <div className="relative overflow-hidden rounded-3xl border border-border/80 bg-card shadow-[0_30px_90px_-40px_rgba(54,44,114,0.28)]">
-        <div className="flex items-center justify-between border-b border-border/70 px-5 py-4 sm:px-7">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Link2 aria-hidden="true" className="size-4" />
-            </span>
-            <span className="text-sm font-semibold">Your workspace</span>
-          </div>
-          <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">
-            Sample workspace
-          </span>
-        </div>
-
-        <div className="p-5 sm:p-7">
-          <div className="mb-5 flex items-end justify-between gap-4">
-            <div>
-              <p className="text-sm text-muted-foreground">Total clicks</p>
-              <p className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
-                24,891
-              </p>
-            </div>
-            <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
-              <ArrowUpRight aria-hidden="true" className="size-3.5" />
-              18.6%
-            </span>
-          </div>
-
-          <div
-            aria-label="Sample weekly click activity chart"
-            className="flex h-36 items-end gap-1.5 rounded-2xl bg-muted/60 px-3 pb-3 pt-5 sm:gap-2.5 sm:px-5"
-            role="img"
-          >
-            {chartBars.map((height, index) => (
-              <span
-                className={`flex-1 rounded-t-sm ${index === 11 ? "bg-primary" : "bg-primary/20"}`}
-                key={`${height}-${index}`}
-                style={{ height: `${height}%` }}
-              />
-            ))}
-          </div>
-          <div className="mt-2 flex justify-between px-1 text-[11px] text-muted-foreground">
-            <span>Mon</span>
-            <span>Wed</span>
-            <span>Fri</span>
-            <span>Sun</span>
-          </div>
-
-          <div className="mt-6 grid grid-cols-2 gap-3">
-            <div className="rounded-2xl border border-border/70 p-4">
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <MousePointer2 aria-hidden="true" className="size-4" />
-                <span className="text-xs">Top referrer</span>
-              </div>
-              <p className="mt-2 text-xl font-semibold">google.com</p>
-            </div>
-            <div className="rounded-2xl border border-border/70 p-4">
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <Globe2 aria-hidden="true" className="size-4" />
-                <span className="text-xs">Top country</span>
-              </div>
-              <p className="mt-2 text-xl font-semibold">United States</p>
-            </div>
-          </div>
-
-          <div className="mt-5 flex items-center justify-between gap-4 rounded-2xl bg-muted/60 px-4 py-3.5">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium">shortly.link/spring-launch</p>
-              <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                yourbrand.com/campaigns/spring-launch
-              </p>
-            </div>
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-background text-primary">
-              <ArrowUpRight aria-hidden="true" className="size-4" />
-            </span>
-          </div>
-        </div>
-      </div>
-      <div className="absolute -bottom-5 -left-5 hidden items-center gap-3 rounded-2xl border border-border/70 bg-card px-4 py-3 shadow-lg sm:flex">
-        <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <Sparkles aria-hidden="true" className="size-4" />
-        </span>
-        <div>
-          <p className="text-xs font-semibold">Ready to share</p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">Your next link starts here</p>
-        </div>
-        <Check aria-hidden="true" className="ml-1 size-4 text-primary" />
-      </div>
-    </div>
-  );
-}
 
 export default function Home() {
   return (
@@ -234,7 +133,11 @@ export default function Home() {
           </div>
         </div>
         <div className="pt-2 sm:px-6 lg:px-0">
-          <ProductPreview />
+          <Suspense
+            fallback={<Skeleton className="mx-auto h-[28rem] w-full max-w-[610px] rounded-xl" />}
+          >
+            <SiteStats />
+          </Suspense>
         </div>
       </section>
 

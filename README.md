@@ -1,4 +1,19 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Shortly
+
+A URL shortener with click analytics, built with [Next.js](https://nextjs.org), Clerk, Drizzle
+and Neon Postgres.
+
+## Features
+
+- Shorten a link with or without an account, then copy or share it
+- Dashboard table of your links with search, copy, edit and delete
+- A page per link with a downloadable QR code, clicks over the last 14 days, referrers,
+  countries, devices, browsers and recent clicks
+- Landing page totals taken from real data, refreshed every few minutes
+
+Clicks from known bots aren't counted. Device and browser are recorded only for clicks made
+after those columns were added, and country needs a host that sends it, such as Vercel.
+`dashboard` is reserved and can't be used as a short code.
 
 ## Getting Started
 
@@ -16,7 +31,7 @@ addresses. Generate one with
 `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`, and set it on the
 host as well. The limit relies on the host overwriting `x-forwarded-for`, as Vercel does.
 
-Apply the database schema:
+Apply the database schema (run it again after pulling schema changes):
 
 ```bash
 npx drizzle-kit push

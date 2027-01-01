@@ -1,6 +1,7 @@
 import "server-only";
 import { randomInt } from "node:crypto";
-import { and, count, desc, eq, gt, isNull, lte, or, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, isNotNull, isNull, max, or, sql, type SQL } from "drizzle-orm";
+import { cacheLife, io } from "next/cache";
 import { db } from "@/db";
 import { linkClicksTable, linksTable } from "@/db/schema";
 
@@ -15,80 +16,170 @@ export const LINK_CREATION_LIMIT_PER_HOUR = 30;
 export const ANONYMOUS_LINK_LIMIT_PER_HOUR = 5;
 export const ANONYMOUS_LINK_LIFETIME_DAYS = 7;
 
-const TOP_VALUES_PER_LINK = 3;
+/** Days covered by the click charts, including today. */
+export const CHART_DAYS = 14;
+const TOP_VALUES_LIMIT = 5;
+const RECENT_CLICKS_LIMIT = 10;
 
-export type UserLink = Awaited<ReturnType<typeof getLinksByUserId>>[number];
+export type DailyClicks = { date: string; clicks: number };
+export type ClickValue = { value: string | null; clicks: number };
 
 type LinkValues = {
     originalUrl: string;
     title: string | null;
 };
 
-/** The most frequent values of one click column, for each of the user's links. */
-function selectTopClickValues(
-    userId: string,
-    column: typeof linkClicksTable.referrer | typeof linkClicksTable.country,
-) {
-    const ranked = db
-        .select({
-            linkId: linkClicksTable.linkId,
-            value: sql<string | null>`${column}`.as("value"),
-            clicks: count().as("clicks"),
-            position: sql<number>`row_number() over (
-                partition by ${linkClicksTable.linkId} order by count(*) desc, ${column}
-            )`.as("position"),
-        })
-        .from(linkClicksTable)
-        .innerJoin(linksTable, eq(linksTable.id, linkClicksTable.linkId))
-        .where(eq(linksTable.userId, userId))
-        .groupBy(linkClicksTable.linkId, column)
-        .as("ranked");
+const linkSummaryColumns = {
+    id: linksTable.id,
+    shortCode: linksTable.shortCode,
+    originalUrl: linksTable.originalUrl,
+    title: linksTable.title,
+    expiresAt: linksTable.expiresAt,
+    createdAt: linksTable.createdAt,
+    clickCount: count(linkClicksTable.id),
+};
 
+export function getLinksByUserId(userId: string) {
     return db
-        .select({ linkId: ranked.linkId, value: ranked.value, clicks: ranked.clicks })
-        .from(ranked)
-        .where(lte(ranked.position, TOP_VALUES_PER_LINK))
-        .orderBy(ranked.linkId, ranked.position);
+        .select(linkSummaryColumns)
+        .from(linksTable)
+        .leftJoin(linkClicksTable, eq(linkClicksTable.linkId, linksTable.id))
+        .where(eq(linksTable.userId, userId))
+        .groupBy(linksTable.id)
+        .orderBy(desc(linksTable.createdAt), desc(linksTable.id));
 }
 
-function groupByLinkId(rows: { linkId: number; value: string | null; clicks: number }[]) {
-    const groups = new Map<number, { value: string | null; clicks: number }[]>();
-    for (const { linkId, value, clicks } of rows) {
-        const group = groups.get(linkId) ?? [];
-        group.push({ value, clicks });
-        groups.set(linkId, group);
-    }
-    return groups;
+const clickDay = sql<string>`to_char(${linkClicksTable.clickedAt} at time zone 'UTC', 'YYYY-MM-DD')`;
+
+/** Midnight UTC of the first day shown on a chart. */
+function chartStart() {
+    const start = new Date();
+    start.setUTCHours(0, 0, 0, 0);
+    start.setUTCDate(start.getUTCDate() - (CHART_DAYS - 1));
+    return start;
 }
 
-export async function getLinksByUserId(userId: string) {
-    const [links, referrerRows, countryRows] = await db.batch([
+/** One entry per day of the chart, including days without clicks. */
+function fillDays(start: Date, rows: DailyClicks[]): DailyClicks[] {
+    const clicksByDate = new Map(rows.map(({ date, clicks }) => [date, clicks]));
+    return Array.from({ length: CHART_DAYS }, (_, index) => {
+        const day = new Date(start);
+        day.setUTCDate(day.getUTCDate() + index);
+        const date = day.toISOString().slice(0, 10);
+        return { date, clicks: clicksByDate.get(date) ?? 0 };
+    });
+}
+
+/** Returns one of the user's links with its click analytics, or null if they don't have it. */
+export async function getLinkDetails(userId: string, id: number) {
+    const ownedLink = and(eq(linksTable.id, id), eq(linksTable.userId, userId));
+    // The chart depends on today's date, so it can't be computed while prerendering
+    await io();
+    const start = chartStart();
+
+    const selectTopValues = (
+        column:
+            | typeof linkClicksTable.referrer
+            | typeof linkClicksTable.country
+            | typeof linkClicksTable.device
+            | typeof linkClicksTable.browser,
+    ) =>
+        db
+            .select({ value: sql<string | null>`${column}`, clicks: count() })
+            .from(linkClicksTable)
+            .innerJoin(linksTable, eq(linksTable.id, linkClicksTable.linkId))
+            .where(ownedLink)
+            .groupBy(column)
+            .orderBy(desc(count()), column)
+            .limit(TOP_VALUES_LIMIT);
+
+    const [[link], days, referrers, countries, devices, browsers, recentClicks] = await db.batch([
         db
             .select({
-                id: linksTable.id,
-                shortCode: linksTable.shortCode,
-                originalUrl: linksTable.originalUrl,
-                title: linksTable.title,
-                expiresAt: linksTable.expiresAt,
-                createdAt: linksTable.createdAt,
-                clickCount: count(linkClicksTable.id),
+                ...linkSummaryColumns,
+                lastClickedAt: max(linkClicksTable.clickedAt),
             })
             .from(linksTable)
             .leftJoin(linkClicksTable, eq(linkClicksTable.linkId, linksTable.id))
-            .where(eq(linksTable.userId, userId))
-            .groupBy(linksTable.id)
-            .orderBy(desc(linksTable.createdAt), desc(linksTable.id)),
-        selectTopClickValues(userId, linkClicksTable.referrer),
-        selectTopClickValues(userId, linkClicksTable.country),
+            .where(ownedLink)
+            .groupBy(linksTable.id),
+        db
+            .select({ date: clickDay, clicks: count() })
+            .from(linkClicksTable)
+            .innerJoin(linksTable, eq(linksTable.id, linkClicksTable.linkId))
+            .where(and(ownedLink, gte(linkClicksTable.clickedAt, start)))
+            .groupBy(clickDay),
+        selectTopValues(linkClicksTable.referrer),
+        selectTopValues(linkClicksTable.country),
+        selectTopValues(linkClicksTable.device),
+        selectTopValues(linkClicksTable.browser),
+        db
+            .select({
+                id: linkClicksTable.id,
+                clickedAt: linkClicksTable.clickedAt,
+                referrer: linkClicksTable.referrer,
+                country: linkClicksTable.country,
+                device: linkClicksTable.device,
+                browser: linkClicksTable.browser,
+            })
+            .from(linkClicksTable)
+            .innerJoin(linksTable, eq(linksTable.id, linkClicksTable.linkId))
+            .where(ownedLink)
+            .orderBy(desc(linkClicksTable.clickedAt), desc(linkClicksTable.id))
+            .limit(RECENT_CLICKS_LIMIT),
     ]);
-    const referrers = groupByLinkId(referrerRows);
-    const countries = groupByLinkId(countryRows);
 
-    return links.map((link) => ({
+    if (!link) return null;
+
+    return {
         ...link,
-        topReferrers: referrers.get(link.id) ?? [],
-        topCountries: countries.get(link.id) ?? [],
-    }));
+        dailyClicks: fillDays(start, days),
+        referrers,
+        countries,
+        devices,
+        browsers,
+        recentClicks,
+    };
+}
+
+/** Totals across every link, for the public landing page. Exposes no individual link. */
+export async function getSiteStats() {
+    "use cache";
+    cacheLife("minutes");
+
+    const start = chartStart();
+    const [[{ totalLinks }], [{ totalClicks }], days, [topReferrer], [topCountry]] =
+        await db.batch([
+            db.select({ totalLinks: count() }).from(linksTable),
+            db.select({ totalClicks: count() }).from(linkClicksTable),
+            db
+                .select({ date: clickDay, clicks: count() })
+                .from(linkClicksTable)
+                .where(gte(linkClicksTable.clickedAt, start))
+                .groupBy(clickDay),
+            db
+                .select({ value: linkClicksTable.referrer })
+                .from(linkClicksTable)
+                .groupBy(linkClicksTable.referrer)
+                .orderBy(desc(count()), linkClicksTable.referrer)
+                .limit(1),
+            db
+                .select({ value: linkClicksTable.country })
+                .from(linkClicksTable)
+                .where(isNotNull(linkClicksTable.country))
+                .groupBy(linkClicksTable.country)
+                .orderBy(desc(count()), linkClicksTable.country)
+                .limit(1),
+        ]);
+
+    return {
+        totalLinks,
+        totalClicks,
+        dailyClicks: fillDays(start, days),
+        // undefined: no clicks yet; null: most visitors typed or pasted the link
+        topReferrer: topReferrer?.value,
+        topCountry: topCountry?.value ?? null,
+    };
 }
 
 function generateShortCode() {
@@ -241,7 +332,12 @@ export async function getRedirectLink(shortCode: string) {
 
 export async function recordClick(
     linkId: number,
-    { referrer, country }: { referrer: string | null; country: string | null },
+    click: {
+        referrer: string | null;
+        country: string | null;
+        device: string | null;
+        browser: string | null;
+    },
 ) {
-    await db.insert(linkClicksTable).values({ linkId, referrer, country });
+    await db.insert(linkClicksTable).values({ linkId, ...click });
 }

@@ -2,6 +2,7 @@
 
 import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
+import { redirect, RedirectType } from "next/navigation";
 import { z } from "zod";
 import {
     deleteLinkByUserId,
@@ -14,6 +15,11 @@ import { originalUrlSchema } from "@/lib/url-schema";
 
 const SHORT_CODE_PATTERN = /^[A-Za-z0-9_-]{3,32}$/;
 const SHORT_CODE_MESSAGE = "Use 3–32 letters, numbers, hyphens or underscores.";
+// Codes that an app route would take over, so the short link could never be followed
+const RESERVED_SHORT_CODES = new Set(["dashboard"]);
+const RESERVED_MESSAGE = "That short code is reserved.";
+
+const isNotReserved = (code: string) => !RESERVED_SHORT_CODES.has(code);
 
 const linkFields = {
     originalUrl: originalUrlSchema,
@@ -33,16 +39,25 @@ const createLinkSchema = z.strictObject({
         .string()
         .trim()
         .refine((code) => code === "" || SHORT_CODE_PATTERN.test(code), SHORT_CODE_MESSAGE)
+        .refine(isNotReserved, RESERVED_MESSAGE)
         .transform((code) => code || undefined),
 });
 
 const updateLinkSchema = z.strictObject({
     ...linkFields,
     id: linkId,
-    shortCode: z.string().trim().regex(SHORT_CODE_PATTERN, SHORT_CODE_MESSAGE),
+    shortCode: z
+        .string()
+        .trim()
+        .regex(SHORT_CODE_PATTERN, SHORT_CODE_MESSAGE)
+        .refine(isNotReserved, RESERVED_MESSAGE),
 });
 
-const deleteLinkSchema = z.strictObject({ id: linkId });
+const deleteLinkSchema = z.strictObject({
+    id: linkId,
+    // Set by the link's own page, which no longer exists once the link is gone
+    returnToDashboard: z.boolean().optional(),
+});
 
 const UNAUTHENTICATED = {
     success: false,
@@ -113,10 +128,14 @@ export async function updateLink(
     if (outcome === "not-found") return NOT_FOUND;
 
     revalidatePath("/dashboard");
+    revalidatePath(`/dashboard/links/${id}`);
     return { success: true };
 }
 
-export async function deleteLink(input: { id: number }): Promise<LinkActionResult> {
+export async function deleteLink(input: {
+    id: number;
+    returnToDashboard?: boolean;
+}): Promise<LinkActionResult> {
     const { isAuthenticated, userId } = await auth();
     if (!isAuthenticated) return UNAUTHENTICATED;
 
@@ -127,5 +146,7 @@ export async function deleteLink(input: { id: number }): Promise<LinkActionResul
 
     // Also refresh when the link was already gone, so it leaves the list.
     revalidatePath("/dashboard");
+    // Redirecting here, rather than on the client, avoids showing "not found" first
+    if (parsed.data.returnToDashboard) redirect("/dashboard", RedirectType.replace);
     return deleted ? { success: true } : NOT_FOUND;
 }

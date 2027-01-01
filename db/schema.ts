@@ -49,6 +49,9 @@ export const linkClicksTable = pgTable(
         // Hostname only, so paths and query strings of other sites are never stored
         referrer: text(),
         country: varchar({ length: 2 }),
+        // Parsed from the user agent; the raw header is never stored
+        device: varchar({ length: 32 }),
+        browser: varchar({ length: 64 }),
     },
     (table) => [
         index("link_clicks_link_id_clicked_at_idx").on(table.linkId, table.clickedAt),

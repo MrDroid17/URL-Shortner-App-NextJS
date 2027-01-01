@@ -1,6 +1,7 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deleteLink } from "@/app/dashboard/actions";
 import {
@@ -18,7 +19,15 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 
-export function DeleteLinkDialog({ id, shortCode }: { id: number; shortCode: string }) {
+export function DeleteLinkDialog({
+  id,
+  shortCode,
+  returnToDashboard,
+}: {
+  id: number;
+  shortCode: string;
+  returnToDashboard?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
   const [isPending, startTransition] = useTransition();
@@ -32,10 +41,15 @@ export function DeleteLinkDialog({ id, shortCode }: { id: number; shortCode: str
     setError(undefined);
     startTransition(async () => {
       try {
-        const result = await deleteLink({ id });
+        const result = await deleteLink({ id, returnToDashboard });
         if (result.success) setOpen(false);
         else setError(result.error);
-      } catch {
+      } catch (error) {
+        // The action's redirect arrives as a thrown error, which Next.js has to see.
+        // Close first, because Next.js keeps the page being left alive.
+        setOpen(false);
+        unstable_rethrow(error);
+        setOpen(true);
         setError("Something went wrong. Please try again.");
       }
     });
