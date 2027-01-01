@@ -49,7 +49,7 @@ Do not treat proxy or layout checks as the security boundary:
 
 - Pages: call `await auth.protect()` at the top of the page and add a nearby `loading.tsx` when the whole page is protected.
 - Route Handlers: call `await auth.protect()` or explicitly return `401` for unauthenticated and `403` for authenticated users without permission.
-- Server Actions: call `await auth.protect()` or `await auth()` and reject unauthenticated mutations at the start of the action.
+- Server Actions: call `await auth.protect()` or `await auth()` and reject unauthenticated mutations at the start of the action. The only exception is the intentionally public `shortenUrl` action in `app/actions.ts`, which rate limits signed-out visitors and expires their links.
 - Layout checks supplement page checks only; they never replace checks on each page or mutation.
 
 Example:

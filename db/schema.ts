@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import {
-    boolean,
     check,
     index,
     integer,
@@ -20,19 +19,16 @@ export const linksTable = pgTable(
         shortCode: varchar("short_code", { length: 32 }).notNull().unique(),
         originalUrl: text("original_url").notNull(),
         title: varchar({ length: 255 }),
-        isActive: boolean("is_active").notNull().default(true),
-        clickCount: integer("click_count").notNull().default(0),
         expiresAt: timestamp("expires_at", { withTimezone: true }),
         createdAt: timestamp("created_at", { withTimezone: true })
             .notNull()
             .defaultNow(),
-        updatedAt: timestamp("updated_at", { withTimezone: true })
-            .notNull()
-            .defaultNow()
-            .$onUpdate(() => new Date()),
+        // HMAC of the creator's IP, set only for anonymous links to rate limit them
+        creatorIpHash: varchar("creator_ip_hash", { length: 64 }),
     },
     (table) => [
         index("links_user_id_created_at_idx").on(table.userId, table.createdAt),
+        index("links_creator_ip_hash_created_at_idx").on(table.creatorIpHash, table.createdAt),
         check(
             "links_anonymous_must_expire",
             sql`${table.userId} is not null or ${table.expiresAt} is not null`,
@@ -50,10 +46,9 @@ export const linkClicksTable = pgTable(
         clickedAt: timestamp("clicked_at", { withTimezone: true })
             .notNull()
             .defaultNow(),
+        // Hostname only, so paths and query strings of other sites are never stored
         referrer: text(),
         country: varchar({ length: 2 }),
-        city: varchar({ length: 255 }),
-        userAgent: text("user_agent"),
     },
     (table) => [
         index("link_clicks_link_id_clicked_at_idx").on(table.linkId, table.clickedAt),

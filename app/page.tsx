@@ -14,8 +14,10 @@ import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BrandMark } from "@/components/brand-mark";
+import { ShortenForm } from "@/components/shorten-form";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const chartBars = [28, 42, 34, 57, 45, 70, 54, 82, 61, 93, 72, 100, 68, 84, 58, 76, 48, 65];
 
@@ -116,16 +118,16 @@ function ProductPreview() {
             <div className="rounded-2xl border border-border/70 p-4">
               <div className="flex items-center gap-2 text-muted-foreground">
                 <MousePointer2 aria-hidden="true" className="size-4" />
-                <span className="text-xs">Unique visitors</span>
+                <span className="text-xs">Top referrer</span>
               </div>
-              <p className="mt-2 text-xl font-semibold">18,204</p>
+              <p className="mt-2 text-xl font-semibold">google.com</p>
             </div>
             <div className="rounded-2xl border border-border/70 p-4">
               <div className="flex items-center gap-2 text-muted-foreground">
                 <Globe2 aria-hidden="true" className="size-4" />
-                <span className="text-xs">Top location</span>
+                <span className="text-xs">Top country</span>
               </div>
-              <p className="mt-2 text-xl font-semibold">New York, US</p>
+              <p className="mt-2 text-xl font-semibold">United States</p>
             </div>
           </div>
 
@@ -159,7 +161,7 @@ function ProductPreview() {
 export default function Home() {
   return (
     <main id="top" className="min-h-screen overflow-hidden">
-      <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 sm:px-8 lg:px-10">
+      <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 max-[359px]:flex-wrap max-[359px]:gap-y-3 sm:px-8 lg:px-10">
         <BrandMark href="#top" />
         <nav aria-label="Main navigation" className="hidden items-center gap-8 md:flex">
           <a className="text-sm text-muted-foreground transition-colors hover:text-foreground" href="#features">
@@ -174,14 +176,14 @@ export default function Home() {
           <Suspense>
             <Show when="signed-out">
               <SignInButton mode="modal">
-                <Button className="hidden sm:inline-flex" size="lg" variant="ghost">
+                <Button size="lg" variant="ghost">
                   Log in
                 </Button>
               </SignInButton>
               <SignUpButton mode="modal">
                 <Button size="lg">
                   Get started
-                  <ArrowRight aria-hidden="true" data-icon="inline-end" />
+                  <ArrowRight aria-hidden="true" className="hidden sm:block" data-icon="inline-end" />
                 </Button>
               </SignUpButton>
             </Show>
@@ -210,25 +212,20 @@ export default function Home() {
             Shorten, share, and understand every click. The simple link tool for
             everything you put out into the world.
           </p>
-          <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
-            <SignUpButton mode="modal">
-              <Button className="w-full sm:w-auto" size="lg">
-                Create your first link
-                <ArrowRight aria-hidden="true" data-icon="inline-end" />
-              </Button>
-            </SignUpButton>
-            <a
-              className="inline-flex h-9 items-center gap-2 px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-              href="#how-it-works"
-            >
-              See how it works
-              <ArrowDown aria-hidden="true" className="size-4" />
-            </a>
+          <div className="mt-8 scroll-mt-8" id="shorten">
+            <ShortenForm />
           </div>
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground lg:justify-start">
+          <a
+            className="mt-2 inline-flex h-9 items-center gap-2 px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            href="#how-it-works"
+          >
+            See how it works
+            <ArrowDown aria-hidden="true" className="size-4" />
+          </a>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground lg:justify-start">
             <span className="inline-flex items-center gap-1.5">
               <Check aria-hidden="true" className="size-3.5 text-primary" />
-              Free to get started
+              No account needed
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Check aria-hidden="true" className="size-3.5 text-primary" />
@@ -322,12 +319,16 @@ export default function Home() {
             <p className="mx-auto mt-4 max-w-lg leading-7 text-primary-foreground/75">
               Start with a link. See where it takes you.
             </p>
-            <SignUpButton mode="modal">
-              <Button className="mt-7 bg-background text-foreground hover:bg-background/90" size="lg" variant="secondary">
-                Get started for free
-                <ArrowRight aria-hidden="true" data-icon="inline-end" />
-              </Button>
-            </SignUpButton>
+            <a
+              className={cn(
+                buttonVariants({ size: "lg", variant: "secondary" }),
+                "mt-7 bg-background text-foreground hover:bg-background/90",
+              )}
+              href="#shorten"
+            >
+              Shorten a link
+              <ArrowRight aria-hidden="true" data-icon="inline-end" />
+            </a>
           </div>
         </div>
       </section>

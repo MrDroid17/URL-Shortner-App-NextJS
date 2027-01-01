@@ -10,21 +10,13 @@ import {
     updateLinkByUserId,
 } from "@/data/links";
 import type { LinkActionResult, LinkFields } from "@/lib/link-types";
+import { originalUrlSchema } from "@/lib/url-schema";
 
 const SHORT_CODE_PATTERN = /^[A-Za-z0-9_-]{3,32}$/;
 const SHORT_CODE_MESSAGE = "Use 3–32 letters, numbers, hyphens or underscores.";
 
 const linkFields = {
-    originalUrl: z
-        .string()
-        .trim()
-        .max(2048, "URL must be 2048 characters or fewer.")
-        .pipe(
-            z.url({
-                protocol: /^https?$/,
-                error: "Enter a full URL starting with http:// or https://.",
-            }),
-        ),
+    originalUrl: originalUrlSchema,
     title: z
         .string()
         .trim()
@@ -94,9 +86,9 @@ export async function createLink(input: LinkFields): Promise<LinkActionResult> {
     const parsed = createLinkSchema.safeParse(input);
     if (!parsed.success) return invalid(parsed.error);
 
-    const outcome = await insertLink(userId, parsed.data);
-    if (outcome === "rate-limited") return RATE_LIMITED;
-    if (outcome === "short-code-taken") {
+    const { status } = await insertLink(userId, parsed.data);
+    if (status === "rate-limited") return RATE_LIMITED;
+    if (status === "short-code-taken") {
         return parsed.data.shortCode
             ? SHORT_CODE_TAKEN
             : { success: false, error: "Couldn't generate a short code. Please try again." };

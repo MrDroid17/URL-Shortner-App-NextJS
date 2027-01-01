@@ -8,6 +8,7 @@ description: "Server Action and data-access requirements for application mutatio
 ## Required Mutation Path
 
 - Perform all application data mutations through Next.js Server Actions. Do not mutate data from Client Components, Server Components, Route Handlers, or other direct database call sites.
+- One exception: the `app/[shortCode]/route.ts` redirect records each click through a `/data` helper, because following a link is a `GET` request that cannot invoke a Server Action.
 - Invoke Server Actions from Client Components only. Do not invoke them from Server Components or call them as ordinary server-side helpers.
 - Keep each action focused on input validation, authentication/authorization, calling a data helper, and any required cache invalidation.
 - Use the appropriate Next.js cache API, such as `revalidatePath` or `updateTag`, after a successful mutation when affected data is cached.
@@ -17,7 +18,7 @@ description: "Server Action and data-access requirements for application mutatio
 - Define Server Actions with explicit, strict TypeScript argument and return types. Do not accept `FormData`, `any`, or untyped arguments.
 - Pass a typed object (or other explicitly typed value) from the Client Component. Convert form fields to the action's typed input shape in the client before invoking it; client-side validation does not replace server validation.
 - Validate every value received from the client with a Zod schema inside the Server Action before using it. Do not trust TypeScript types or client validation as runtime validation. Use Zod from the project dependencies; add it as a dependency if it is not already available.
-- Authenticate and authorize each action independently. Derive user or organization identity from the authenticated server context, not from client-supplied ownership fields, and scope the mutation accordingly.
+- Authenticate and authorize each action independently. Derive user or organization identity from the authenticated server context, not from client-supplied ownership fields, and scope the mutation accordingly. The one public action is `shortenUrl` in `app/actions.ts`: signed-out visitors may call it, and their links must stay rate limited and expiring.
 - Return only a small, explicitly typed, serializable result needed by the UI. Do not return raw database records, query results, or internal errors.
 - Make failures explicit: return a typed validation/result error or throw an appropriate error. Do not silently ignore invalid input or database failures.
 

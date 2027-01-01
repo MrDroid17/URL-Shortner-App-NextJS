@@ -24,10 +24,36 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-function getStatus({ isActive, expiresAt }: UserLink) {
-  if (!isActive) return "Inactive";
+const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
+
+function getStatus({ expiresAt }: UserLink) {
   if (expiresAt && expiresAt <= new Date()) return "Expired";
   return "Active";
+}
+
+function TopValues({
+  label,
+  values,
+  fallback,
+  format = (value) => value,
+}: {
+  label: string;
+  values: UserLink["topReferrers"];
+  fallback: string;
+  format?: (value: string) => string;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      {values.map(({ value, clicks }) => (
+        <dd key={value ?? ""}>
+          <Badge variant="outline">
+            {value ? format(value) : fallback} · {clicks.toLocaleString("en-US")}
+          </Badge>
+        </dd>
+      ))}
+    </div>
+  );
 }
 
 function LinkCard({ link }: { link: UserLink }) {
@@ -66,6 +92,17 @@ function LinkCard({ link }: { link: UserLink }) {
           </span>
           <span>Created {dateFormat.format(link.createdAt)}</span>
         </div>
+        {link.clickCount > 0 && (
+          <dl className="flex flex-col gap-2">
+            <TopValues fallback="Direct" label="Top referrers" values={link.topReferrers} />
+            <TopValues
+              fallback="Unknown"
+              format={(code) => countryNames.of(code) ?? code}
+              label="Top countries"
+              values={link.topCountries}
+            />
+          </dl>
+        )}
       </CardContent>
     </Card>
   );

@@ -2,7 +2,27 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
-First, run the development server:
+Create a `.env` file:
+
+```bash
+DATABASE_URL=                       # Neon Postgres connection string
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
+CLERK_SECRET_KEY=
+IP_HASH_SECRET=                     # any long random string
+```
+
+`IP_HASH_SECRET` is used to rate limit links made without an account, without storing IP
+addresses. Generate one with
+`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`, and set it on the
+host as well. The limit relies on the host overwriting `x-forwarded-for`, as Vercel does.
+
+Apply the database schema:
+
+```bash
+npx drizzle-kit push
+```
+
+Then run the development server:
 
 ```bash
 npm run dev

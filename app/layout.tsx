@@ -21,6 +21,9 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col">
         <ClerkProvider
+          // "Fallback", so a visitor sent to sign in from a protected page still returns to it.
+          signInFallbackRedirectUrl="/dashboard"
+          signUpFallbackRedirectUrl="/dashboard"
           appearance={{
             // Theme tokens, so Clerk's modals follow light and dark mode.
             variables: {
